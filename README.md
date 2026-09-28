@@ -80,7 +80,7 @@ Packet Information    Traffic Statistics
                   v
            Terminal Monitor
 ```
-#Architecture
+# Architecture
 
 The project uses a modular architecture where each component has a
 specific responsibility.
@@ -137,40 +137,41 @@ specific responsibility.
                    | Traffic statistics  |
                    +---------------------+
 ```
-##Architecture Components
-Component		Responsibility
-Network Interface	Provides the network traffic to be monitored
-Packet Capture		Captures live packets using Scapy
-Packet Parser		Extracts useful information from captured packets
-Packet Information	Represents source, destination, protocol, ports, and size
-Traffic Statistics	Aggregates packet and traffic information
-Terminal Monitor	Displays live packets and traffic statistics
+## Architecture Components
 
-#Technology Stack
+- Component		Responsibility
+- Network Interface	Provides the network traffic to be monitored
+- Packet Capture		Captures live packets using Scapy
+- Packet Parser		Extracts useful information from captured packets
+- Packet Information	Represents source, destination, protocol, ports, and size
+- Traffic Statistics	Aggregates packet and traffic information
+- Terminal Monitor	Displays live packets and traffic statistics
 
-##Current V1
-Python 3
-Scapy — packet capture and packet analysis
-Pytest — automated testing
-Kali Linux — development and testing environment
-Git — version control
-GitHub — source-code repository
+# Technology Stack
 
-###Planned Technologies
-NumPy
-Pandas
-SoundDevice
-SciPy
-Plotly
-Streamlit
-psutil
-SQLite
-FastAPI
-WebSockets
-Machine Learning libraries
+## Current V1
+- Python 3
+- Scapy — packet capture and packet analysis
+- Pytest — automated testing
+- Kali Linux — development and testing environment
+- Git — version control
+- GitHub — source-code repository
 
-#Development Roadmap
+### Planned Technologies
+- NumPy
+- Pandas
+- SoundDevice
+- SciPy
+- Plotly
+- Streamlit
+- psutil
+- SQLite
+- FastAPI
+- WebSockets
+- Machine Learning libraries
 
+# Development Roadmap
+```
 V1
 Basic Packet Monitor
        |
@@ -189,3 +190,4 @@ Security Monitor & Dashboard
        v
 V5
 Advanced Network Security Platform
+```
