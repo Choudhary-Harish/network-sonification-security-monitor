@@ -79,13 +79,12 @@ Packet Information    Traffic Statistics
                   |
                   v
            Terminal Monitor
-'''
-
+```
 #Architecture
 
 The project uses a modular architecture where each component has a
 specific responsibility.
-'''text
+```text
                     AUTHORIZED NETWORK
                            |
                            v
@@ -137,7 +136,7 @@ specific responsibility.
                    | Live packet display |
                    | Traffic statistics  |
                    +---------------------+
-'''
+```
 ##Architecture Components
 Component		Responsibility
 Network Interface	Provides the network traffic to be monitored
