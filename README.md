@@ -81,7 +81,7 @@ Packet Information    Traffic Statistics
            Terminal Monitor
 
 
-###Architecture
+#Architecture
 
 The project uses a modular architecture where each component has a
 specific responsibility.
@@ -137,7 +137,7 @@ specific responsibility.
                    | Live packet display |
                    | Traffic statistics  |
                    +---------------------+
-Architecture Components
+##Architecture Components
 Component		Responsibility
 Network Interface	Provides the network traffic to be monitored
 Packet Capture		Captures live packets using Scapy
@@ -146,9 +146,9 @@ Packet Information	Represents source, destination, protocol, ports, and size
 Traffic Statistics	Aggregates packet and traffic information
 Terminal Monitor	Displays live packets and traffic statistics
 
-###Technology Stack
+#Technology Stack
 
-#Current V1
+##Current V1
 Python 3
 Scapy — packet capture and packet analysis
 Pytest — automated testing
@@ -156,7 +156,7 @@ Kali Linux — development and testing environment
 Git — version control
 GitHub — source-code repository
 
-#Planned Technologies
+###Planned Technologies
 NumPy
 Pandas
 SoundDevice
@@ -169,7 +169,7 @@ FastAPI
 WebSockets
 Machine Learning libraries
 
-###Development Roadmap
+#Development Roadmap
 
 V1
 Basic Packet Monitor
