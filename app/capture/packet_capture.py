@@ -20,19 +20,6 @@ def start_capture(
             If None, Scapy uses its default interface.
     """
 
-    print("=" * 70)
-    print("NETWORK SONIFICATION & SECURITY MONITOR")
-    print("=" * 70)
-
-    if interface:
-        print(f"Interface : {interface}")
-    else:
-        print("Interface : Default")
-
-    print("Status    : Capturing packets...")
-    print("Press CTRL+C to stop.")
-    print("=" * 70)
-
     try:
         sniff(
             iface=interface,
@@ -41,7 +28,7 @@ def start_capture(
         )
 
     except KeyboardInterrupt:
-        print("\n\nPacket capture stopped.")
+        pass
 
     except PermissionError:
         print(

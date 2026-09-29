@@ -1,7 +1,17 @@
 from typing import Any, Dict
 
 from scapy.layers.inet import IP, TCP, UDP, ICMP
+from scapy.layers.l2 import Ether
 from scapy.packet import Packet
+
+
+def normalize_mac(mac_address: str | None) -> str | None:
+    """Normalize a MAC address to lowercase."""
+
+    if not mac_address:
+        return None
+
+    return mac_address.lower()
 
 
 def parse_packet(packet: Packet) -> Dict[str, Any]:
@@ -11,6 +21,8 @@ def parse_packet(packet: Packet) -> Dict[str, Any]:
     Returns a dictionary containing:
     - source IP
     - destination IP
+    - source MAC
+    - destination MAC
     - protocol
     - source port
     - destination port
@@ -20,11 +32,25 @@ def parse_packet(packet: Packet) -> Dict[str, Any]:
     result = {
         "source": None,
         "destination": None,
+        "source_mac": None,
+        "destination_mac": None,
         "protocol": "OTHER",
         "source_port": None,
         "destination_port": None,
         "size": len(packet),
     }
+
+    # Extract Ethernet information when available.
+    if packet.haslayer(Ether):
+        ethernet_layer = packet[Ether]
+
+        result["source_mac"] = normalize_mac(
+            ethernet_layer.src
+        )
+
+        result["destination_mac"] = normalize_mac(
+            ethernet_layer.dst
+        )
 
     # We currently focus on IPv4 packets.
     if not packet.haslayer(IP):
