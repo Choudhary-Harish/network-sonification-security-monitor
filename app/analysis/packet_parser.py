@@ -26,6 +26,7 @@ def parse_packet(packet: Packet) -> Dict[str, Any]:
     - protocol
     - source port
     - destination port
+    - TCP flags
     - packet size
     """
 
@@ -37,6 +38,7 @@ def parse_packet(packet: Packet) -> Dict[str, Any]:
         "protocol": "OTHER",
         "source_port": None,
         "destination_port": None,
+        "tcp_flags": None,
         "size": len(packet),
     }
 
@@ -65,6 +67,7 @@ def parse_packet(packet: Packet) -> Dict[str, Any]:
         result["protocol"] = "TCP"
         result["source_port"] = packet[TCP].sport
         result["destination_port"] = packet[TCP].dport
+        result["tcp_flags"] = str(packet[TCP].flags)
 
     elif packet.haslayer(UDP):
         result["protocol"] = "UDP"
