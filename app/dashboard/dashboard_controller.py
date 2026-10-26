@@ -1,6 +1,7 @@
 import threading
 from collections import deque
 from datetime import datetime
+from pathlib import Path
 from typing import Optional
 
 from app.analysis.packet_parser import parse_packet
@@ -27,6 +28,8 @@ class DashboardController:
         self._stop_event = threading.Event()
         self._lock = threading.Lock()
         self._running = False
+        self.last_capture_path: Optional[Path] = None
+        self.last_capture_error: Optional[str] = None
 
         self._audio_enabled = False
         self._audio_volume = 0.2
@@ -126,15 +129,40 @@ class DashboardController:
                 )
 
     def _capture_worker(self) -> None:
-        """Run packet capture in a background thread."""
+        """Run packet capture and save this session to a PCAP file."""
 
         try:
+            captures_dir = Path("captures")
+            captures_dir.mkdir(parents=True, exist_ok=True)
+
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+            capture_path = captures_dir / f"capture_{timestamp}.pcap"
+
+            self.last_capture_error = None
             start_capture(
                 packet_handler=self.handle_packet,
                 stop_event=self._stop_event,
+                capture_path=capture_path,
             )
+
+            # start_capture closes its PCAP writer before returning.
+            self.last_capture_path = capture_path
+
+        except Exception as exc:
+            self.last_capture_error = f"{type(exc).__name__}: {exc}"
+            self.last_capture_path = None
         finally:
             self._running = False
+
+    def get_last_capture_path(self) -> Optional[Path]:
+        """Return the last completed capture file, if available."""
+
+        thread = self._capture_thread
+        if thread is not None and thread.is_alive():
+            return None
+
+        path = self.last_capture_path
+        return path if path is not None and path.is_file() else None
 
     def start(self) -> None:
         """Start packet capture without duplicate threads."""

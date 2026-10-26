@@ -1,4 +1,11 @@
 from datetime import datetime
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+from app.analysis.offline_pcap_analyzer import analyze_capture
+from app.analysis.anomaly_detector import detect_anomalies
+from app.analysis.report_exporter import report_csv_bytes
+from app.capture.capture_manager import list_captures, resolve_capture
 
 import plotly.graph_objects as go
 import streamlit as st
@@ -350,6 +357,24 @@ def render_sidebar(
                 controller.stop()
                 st.rerun()
 
+        # Show capture status and only expose the file after capture ends.
+        if controller.is_running():
+            st.info("PCAP capture is being written to disk...")
+        elif controller.last_capture_error:
+            st.error(
+                f"Capture failed: {controller.last_capture_error}"
+            )
+        else:
+            completed_capture = controller.get_last_capture_path()
+            if completed_capture is not None:
+                st.success("PCAP capture completed and closed.")
+                st.code(str(completed_capture), language=None)
+                st.caption(
+                    "This file can be opened later in the Offline PCAP Analyzer."
+                )
+            else:
+                st.caption("No completed PCAP capture in this session yet.")
+
         st.markdown("---")
 
         auto_refresh = st.toggle(
@@ -583,6 +608,314 @@ def render_dashboard(
             st.success("No security events detected.")
 
 
+
+def render_offline_analyzer() -> None:
+    """Upload and analyze a PCAP file without changing live monitoring."""
+
+    st.markdown(
+        '<div class="section-title">🧪 Offline PCAP Analyzer</div>',
+        unsafe_allow_html=True,
+    )
+    st.caption(
+        "Analyze a saved capture locally. Findings are heuristic indicators, "
+        "not proof of an attack. Uploaded files are processed temporarily."
+    )
+
+    st.subheader("📁 Saved Captures")
+
+    if st.button("↻ Refresh Capture List", key="refresh_saved_captures"):
+        st.rerun()
+
+    saved_captures = list_captures()
+
+    if saved_captures:
+        capture_options = {
+            capture["name"]: capture for capture in saved_captures
+        }
+
+        selected_name = st.selectbox(
+            "Choose a saved capture",
+            options=list(capture_options),
+            key="saved_capture_selection",
+        )
+
+        selected_capture = capture_options[selected_name]
+
+        info_col1, info_col2, info_col3 = st.columns(3)
+        info_col1.metric("File Size", f"{selected_capture['size_mb']:.2f} MB")
+        info_col2.metric("Format", selected_capture["extension"].upper())
+        info_col3.metric("Modified", selected_capture["modified"])
+
+        if st.button(
+            "🔍 Analyze Selected Capture",
+            key="analyze_saved_capture",
+            use_container_width=True,
+        ):
+            try:
+                capture_path = resolve_capture(selected_name)
+                report = analyze_capture(str(capture_path))
+                findings = detect_anomalies(report)
+
+                st.session_state["saved_capture_analysis"] = {
+                    "name": selected_name,
+                    "report": report,
+                    "findings": findings,
+                }
+            except (ValueError, OSError) as exc:
+                st.error(f"Could not analyze saved capture: {exc}")
+            except Exception as exc:
+                st.error(
+                    f"Unexpected analysis error ({type(exc).__name__}): {exc}"
+                )
+
+        saved_analysis = st.session_state.get("saved_capture_analysis")
+
+        if saved_analysis and saved_analysis["name"] == selected_name:
+            report = saved_analysis["report"]
+            findings = saved_analysis["findings"]
+
+            st.success(f"Analysis completed: {selected_name}")
+
+            metrics = st.columns(4)
+            metrics[0].metric("Packets", f"{report['total_packets']:,}")
+            metrics[1].metric("Bytes", f"{report['total_bytes']:,}")
+            metrics[2].metric("Duration", f"{report['duration_seconds']:.2f} s")
+            metrics[3].metric(
+                "Packets / sec",
+                f"{report['packets_per_second']:.2f}",
+            )
+
+            st.subheader("Protocol Distribution")
+            protocol_counts = report.get("protocol_counts", {})
+            if protocol_counts:
+                st.plotly_chart(
+                    create_protocol_chart(protocol_counts),
+                    use_container_width=True,
+                    key="saved_capture_protocol_chart",
+                )
+                st.dataframe(
+                    [
+                        {"Protocol": protocol, "Packets": count}
+                        for protocol, count in protocol_counts.items()
+                    ],
+                    use_container_width=True,
+                    hide_index=True,
+                )
+
+            left, right = st.columns(2)
+            with left:
+                st.subheader("Top Source IPs")
+                st.dataframe(
+                    [
+                        {"IP Address": ip, "Packets": count}
+                        for ip, count in report.get("top_source_ips", [])
+                    ],
+                    use_container_width=True,
+                    hide_index=True,
+                )
+            with right:
+                st.subheader("Top Destination IPs")
+                st.dataframe(
+                    [
+                        {"IP Address": ip, "Packets": count}
+                        for ip, count in report.get("top_destination_ips", [])
+                    ],
+                    use_container_width=True,
+                    hide_index=True,
+                )
+
+            st.subheader("Top Ports")
+            st.dataframe(
+                [
+                    {"Port": port, "Occurrences": count}
+                    for port, count in report.get("top_ports", [])
+                ],
+                use_container_width=True,
+                hide_index=True,
+            )
+
+            st.subheader("🚨 Heuristic Findings")
+            for finding in findings:
+                severity = finding.get("severity", "info").lower()
+                message = finding.get("message", "No details available.")
+                if severity == "high":
+                    st.error(f"**HIGH** — {message}")
+                elif severity == "medium":
+                    st.warning(f"**MEDIUM** — {message}")
+                elif severity == "low":
+                    st.info(f"**LOW** — {message}")
+                else:
+                    st.success(f"**INFO** — {message}")
+
+            if report.get("malformed_packets", 0):
+                st.warning(
+                    f"Malformed or unparsed packets: {report['malformed_packets']}"
+                )
+
+            security_report = dict(report)
+            security_report["anomaly_findings"] = findings
+
+            st.download_button(
+                "⬇ Download Traffic Analysis CSV",
+                data=report_csv_bytes(report),
+                file_name=f"{Path(selected_name).stem}_traffic_report.csv",
+                mime="text/csv",
+                key="download_saved_traffic_report",
+                use_container_width=True,
+            )
+            st.download_button(
+                "⬇ Download Security Report CSV",
+                data=report_csv_bytes(security_report),
+                file_name=f"{Path(selected_name).stem}_security_report.csv",
+                mime="text/csv",
+                key="download_saved_security_report",
+                use_container_width=True,
+            )
+    else:
+        st.info("No saved captures found in the captures directory.")
+
+    st.divider()
+    st.subheader("⬆ Analyze an Uploaded Capture")
+
+    uploaded = st.file_uploader(
+        "Choose a packet capture",
+        type=["pcap", "pcapng", "cap"],
+        key="offline_pcap_upload",
+    )
+
+    if uploaded is None:
+        st.info("Upload a .pcap, .pcapng, or .cap file to begin analysis.")
+        return
+
+    st.write(f"**File:** {uploaded.name}")
+    st.write(f"**Upload size:** {uploaded.size:,} bytes")
+
+    if uploaded.size == 0:
+        st.error("The uploaded capture is empty.")
+        return
+
+    # Keep uploaded bytes in a temporary file only while analyzing.
+    try:
+        suffix = Path(uploaded.name).suffix.lower()
+        with NamedTemporaryFile(suffix=suffix) as temporary:
+            temporary.write(uploaded.getvalue())
+            temporary.flush()
+            report = analyze_capture(temporary.name)
+
+        findings = detect_anomalies(report)
+    except (ValueError, OSError) as exc:
+        st.error(f"Could not analyze this capture: {exc}")
+        return
+    except Exception as exc:
+        st.error(
+            f"Unexpected analysis error ({type(exc).__name__}): {exc}"
+        )
+        return
+
+    st.success("Capture analysis completed.")
+
+    metrics = st.columns(4)
+    metrics[0].metric("Packets", f"{report['total_packets']:,}")
+    metrics[1].metric("Bytes", f"{report['total_bytes']:,}")
+    metrics[2].metric(
+        "Duration",
+        f"{report['duration_seconds']:.2f} s",
+    )
+    metrics[3].metric(
+        "Packets / sec",
+        f"{report['packets_per_second']:.2f}",
+    )
+
+    st.subheader("Protocol Distribution")
+    protocol_counts = report.get("protocol_counts", {})
+    if protocol_counts:
+        st.plotly_chart(
+            create_protocol_chart(protocol_counts),
+            use_container_width=True,
+            key="offline_pcap_protocol_chart",
+        )
+        st.dataframe(
+            [
+                {"Protocol": protocol, "Packets": count}
+                for protocol, count in protocol_counts.items()
+            ],
+            use_container_width=True,
+            hide_index=True,
+        )
+    else:
+        st.info("No recognizable protocol traffic was found.")
+
+    left, right = st.columns(2)
+    with left:
+        st.subheader("Top Source IPs")
+        st.dataframe(
+            [
+                {"IP Address": ip, "Packets": count}
+                for ip, count in report.get("top_source_ips", [])
+            ],
+            use_container_width=True,
+            hide_index=True,
+        )
+    with right:
+        st.subheader("Top Destination IPs")
+        st.dataframe(
+            [
+                {"IP Address": ip, "Packets": count}
+                for ip, count in report.get("top_destination_ips", [])
+            ],
+            use_container_width=True,
+            hide_index=True,
+        )
+
+    st.subheader("Top Ports")
+    st.dataframe(
+        [
+            {"Port": port, "Occurrences": count}
+            for port, count in report.get("top_ports", [])
+        ],
+        use_container_width=True,
+        hide_index=True,
+    )
+
+    st.subheader("🚨 Heuristic Findings")
+    for finding in findings:
+        severity = finding.get("severity", "info").lower()
+        message = finding.get("message", "No details available.")
+        if severity == "high":
+            st.error(f"**HIGH** — {message}")
+        elif severity == "medium":
+            st.warning(f"**MEDIUM** — {message}")
+        elif severity == "low":
+            st.info(f"**LOW** — {message}")
+        else:
+            st.success(f"**INFO** — {message}")
+
+    if report.get("malformed_packets", 0):
+        st.warning(
+            f"Malformed or unparsed packets: {report['malformed_packets']}"
+        )
+
+    security_report = dict(report)
+    security_report["anomaly_findings"] = findings
+
+    st.download_button(
+        "⬇ Download Traffic Analysis CSV",
+        data=report_csv_bytes(report),
+        file_name=f"{Path(uploaded.name).stem}_traffic_report.csv",
+        mime="text/csv",
+        key="download_traffic_report",
+        use_container_width=True,
+    )
+    st.download_button(
+        "⬇ Download Security Report CSV",
+        data=report_csv_bytes(security_report),
+        file_name=f"{Path(uploaded.name).stem}_security_report.csv",
+        mime="text/csv",
+        key="download_security_report",
+        use_container_width=True,
+    )
+
+
 def main() -> None:
     """Run the live network dashboard."""
 
@@ -636,7 +969,15 @@ def main() -> None:
             timeline_history,
         )
 
-    live_dashboard()
+    live_tab, offline_tab = st.tabs(
+        ["📡 Live Monitor", "🧪 Offline PCAP Analyzer"]
+    )
+
+    with live_tab:
+        live_dashboard()
+
+    with offline_tab:
+        render_offline_analyzer()
 
 
 if __name__ == "__main__":
