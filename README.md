@@ -1,193 +1,366 @@
 # Network Sonification & Security Monitor
 
-A cybersecurity network monitoring project that captures and analyzes
-authorized network traffic and gradually transforms network activity
-into meaningful visual and audio information.
+A Python-based network monitoring and security analysis application that transforms network activity into audio signals while providing traffic statistics, device visibility, security event detection, and an interactive dashboard.
 
-The project is being developed incrementally, starting from a basic
-packet-level network monitor and progressing toward an advanced
-network security monitoring and sonification platform.
+## Screenshots
 
----
+### Dashboard Overview
 
-## Project Goal
+![Dashboard Overview](docs/screenshots/dashboard-overview.png)
 
-The primary goal of this project is to understand network traffic at
-the packet level and build a modular cybersecurity monitoring system.
+### Live Network Traffic
 
-The system is designed to progressively support:
+![Live Network Traffic](docs/screenshots/live-traffic.png)
 
-- Capture network packets
-- Parse packet information
-- Analyze network traffic
-- Monitor authorized network devices
-- Identify unusual traffic patterns
-- Convert network activity into sound
-- Visualize network activity through a graphical dashboard
-- Analyze PCAP and PCAPNG files
-- Monitor system and process activity
-- Perform statistical anomaly detection
-- Provide real-time network security information
+### Security Monitoring
 
-The project follows a modular architecture so that each capability
-can be developed, tested, and extended independently.
+![Security Monitoring](docs/screenshots/security-monitoring.png)
 
----
+### Terminal Monitoring
 
-# Current Version
+![Terminal Monitoring](docs/screenshots/terminal-monitor.png)
 
-## V1 — Basic Network Monitor
+## Overview
 
-The current version focuses on the fundamentals of network packet
-capture, packet parsing, and traffic statistics.
+Network Sonification & Security Monitor combines network packet analysis, real-time traffic monitoring, audio sonification, and security event detection in a modular Python application.
 
-### Completed Features
+The system captures and parses network packets, analyzes traffic patterns, observes devices from captured traffic, generates audio feedback, and presents monitoring information through a terminal interface and a Streamlit dashboard. It also includes offline packet-capture analysis and reporting capabilities.
 
-- Live packet capture using Scapy
-- IPv4 packet parsing
-- TCP packet detection
-- UDP packet detection
-- ICMP packet detection
-- Source IP extraction
-- Destination IP extraction
-- Source port extraction
-- Destination port extraction
-- Packet size calculation
-- Protocol statistics
-- Total packet counting
-- Total byte counting
-- Top destination tracking
-- Automated packet parser tests
+## Features
 
-### Current V1 Data Flow
+### Network Packet Capture
+
+- Live network packet capture using Scapy.
+- Structured packet parsing and analysis.
+- Source and destination IP address inspection.
+- Protocol, port, and packet-size information.
+- Support for authorized network monitoring.
+
+### Traffic Analysis
+
+- Total packet and byte counters.
+- Packets-per-second and bytes-per-second statistics.
+- Protocol distribution analysis.
+- Frequently observed service and destination-port statistics.
+- Traffic summaries for monitoring and investigation.
+
+### Device Monitoring
+
+- Tracking of IP addresses observed in captured traffic.
+- Association of available MAC address information with observed devices.
+- Per-device packet counts.
+- Device information displayed through monitoring output.
+
+Device visibility depends on the traffic observed by the application and the information available in captured packets.
+
+### Audio Sonification
+
+- Audio feedback based on network activity.
+- Protocol-to-frequency mapping.
+- Service-aware sonification mapping.
+- Background audio processing using a queue and worker thread.
+- Separation of audio mapping and sound generation components.
+
+Sonification provides an additional way to observe network activity alongside conventional visual monitoring.
+
+### Security Event Detection
+
+- Configured packet-level security detection rules.
+- Unusual-port detection.
+- Traffic-spike monitoring.
+- Security events with severity, timestamps, messages, and available network context.
+- Recent security event tracking.
+- Cooldown handling to reduce repeated traffic-spike alerts.
+
+Security events are indicators for investigation and should not be treated as definitive proof of malicious activity.
+
+### Interactive Dashboard
+
+- Visual network monitoring interface.
+- Traffic statistics and protocol information.
+- Observed device information.
+- Security event visibility.
+- Support for available live monitoring and offline analysis workflows.
+
+### Offline PCAP Analysis
+
+- Analysis of supported PCAP and PCAPNG files.
+- Packet parsing from saved captures.
+- Traffic summaries and protocol analysis.
+- Offline investigation without requiring a new live capture.
+- CSV export for supported analysis results.
+
+### Anomaly Analysis and Reporting
+
+- Configured traffic anomaly analysis.
+- CSV report generation.
+- Security-related reporting for supported workflows.
+- Separation of analysis and reporting components.
+
+### System Metrics
+
+- Host-level system metrics through the project's system monitoring component.
+- Integration with the wider monitoring architecture.
+
+Available metrics depend on the operating system and installed dependencies.
+
+## Architecture
+
+The project follows a modular structure that separates packet capture, analysis, audio processing, security detection, and dashboard functionality.
 
 ```text
-	Network Interface
-       		|
-       		v
-	Packet Capture
-       		|
-       		v
-	Packet Parser
-       		|
-       +--------------------+
-       |                    |
-       v                    v
-Packet Information    Traffic Statistics
-       |                    |
-       +----------+---------+
-                  |
-                  v
-           Terminal Monitor
+Network Sonification & Security Monitor
+│
+├── Packet Capture
+│   ├── Live Capture
+│   ├── Capture Management
+│   └── Packet Parsing
+│
+├── Traffic Analysis
+│   ├── Traffic Statistics
+│   ├── Protocol and Service Analysis
+│   ├── Offline PCAP Analysis
+│   ├── Anomaly Detection
+│   └── Report Export
+│
+├── Device Discovery
+│   └── Observed Device Tracking
+│
+├── Audio Sonification
+│   ├── Sonification Mapping
+│   ├── Sonification Engine
+│   └── Sound Engine
+│
+├── Security Monitoring
+│   ├── Security Detector
+│   └── Security Event Model
+│
+├── Dashboard
+│   ├── Dashboard Interface
+│   ├── Dashboard Controller
+│   ├── Dashboard State
+│   └── Packet Log
+│
+├── System Metrics
+│
+└── Automated Tests
 ```
-# Architecture
 
-The project uses a modular architecture where each component has a
-specific responsibility.
+## Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| Python | Core application logic |
+| Scapy | Packet capture and packet analysis |
+| Streamlit | Interactive dashboard |
+| Pandas | Tabular data handling and reporting workflows |
+| Plotly | Data visualization where used |
+| Pytest | Automated testing |
+| CSV | Analysis report export |
+| Git and GitHub | Version control and project hosting |
+
+The application also uses Python threading and queue-based processing for supported background tasks.
+
+## Project Structure
+
 ```text
-                    AUTHORIZED NETWORK
-                           |
-                           v
-                +----------------------+
-                |   NETWORK INTERFACE  |
-                |      Kali Linux      |
-                +----------+-----------+
-                           |
-                           v
-                +----------------------+
-                |    PACKET CAPTURE    |
-                |        Scapy         |
-                |                      |
-                |  Capture raw packets |
-                +----------+-----------+
-                           |
-                           v
-                +----------------------+
-                |    PACKET PARSER     |
-                |                      |
-                |  IP information      |
-                |  Protocol detection  |
-                |  Source port         |
-                |  Destination port    |
-                |  Packet size         |
-                +----------+-----------+
-                           |
-                +----------+----------+
-                |                     |
-                v                     v
-       +------------------+   +----------------------+
-       | PACKET           |   | TRAFFIC STATISTICS   |
-       | INFORMATION      |   |                      |
-       |                  |   | Total packets        |
-       | Source IP        |   | Total bytes          |
-       | Destination IP   |   | Protocol counts      |
-       | Protocol         |   | Top destinations     |
-       | Source port      |   | Traffic analysis     |
-       | Destination port |   |                      |
-       | Packet size      |   |                      |
-       +--------+---------+   +----------+-----------+
-                |                        |
-                +------------+-----------+
-                             |
-                             v
-                   +---------------------+
-                   |   TERMINAL MONITOR  |
-                   |                     |
-                   | Live packet display |
-                   | Traffic statistics  |
-                   +---------------------+
+network-sonification-security-monitor/
+│
+├── app/
+│   ├── analysis/
+│   │   ├── anomaly_detector.py
+│   │   ├── offline_pcap_analyzer.py
+│   │   ├── packet_parser.py
+│   │   ├── report_exporter.py
+│   │   ├── traffic_analyzer.py
+│   │   └── traffic_stats.py
+│   │
+│   ├── audio/
+│   │   ├── sonification_engine.py
+│   │   ├── sonification_mapper.py
+│   │   └── sound_engine.py
+│   │
+│   ├── capture/
+│   │   ├── capture_manager.py
+│   │   └── packet_capture.py
+│   │
+│   ├── dashboard/
+│   │   ├── legacy/
+│   │   │   └── offline_pcap_analyzer_page.py
+│   │   ├── dashboard.py
+│   │   ├── dashboard_controller.py
+│   │   ├── dashboard_state.py
+│   │   └── packet_log.py
+│   │
+│   ├── discovery/
+│   │   └── device_monitor.py
+│   │
+│   ├── security/
+│   │   ├── security_detector.py
+│   │   └── security_event.py
+│   │
+│   └── system/
+│       └── system_metrics.py
+│
+├── captures/
+├── data/
+│   └── sample/
+├── docs/
+│   └── screenshots/
+├── pages/
+├── reports/
+├── tests/
+├── dashboard_app.py
+├── main.py
+├── requirements.txt
+└── README.md
 ```
-## Architecture Components
 
-- Component		Responsibility
-- Network Interface	Provides the network traffic to be monitored
-- Packet Capture		Captures live packets using Scapy
-- Packet Parser		Extracts useful information from captured packets
-- Packet Information	Represents source, destination, protocol, ports, and size
-- Traffic Statistics	Aggregates packet and traffic information
-- Terminal Monitor	Displays live packets and traffic statistics
+## Installation
 
-# Technology Stack
+### Prerequisites
 
-## Current V1
-- Python 3
-- Scapy — packet capture and packet analysis
-- Pytest — automated testing
-- Kali Linux — development and testing environment
-- Git — version control
-- GitHub — source-code repository
+- Python compatible with the project's dependencies.
+- Git.
+- Required Python packages from `requirements.txt`.
+- Appropriate permissions for live packet capture.
+- An audio output device for sonification.
 
-### Planned Technologies
-- NumPy
-- Pandas
-- SoundDevice
-- SciPy
-- Plotly
-- Streamlit
-- psutil
-- SQLite
-- FastAPI
-- WebSockets
-- Machine Learning libraries
+### Clone the Repository
 
-# Development Roadmap
+```bash
+git clone https://github.com/Choudhary-Harish/network-sonification-security-monitor.git
+cd network-sonification-security-monitor
 ```
-V1
-Basic Packet Monitor
-       |
-       v
-V2
-Traffic Analyzer & Device Monitor
-       |
-       v
-V3
-Network Sonification
-       |
-       v
-V4
-Security Monitor & Dashboard
-       |
-       v
-V5
-Advanced Network Security Platform
+
+### Create a Virtual Environment
+
+On Linux:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
 ```
+
+### Install Dependencies
+
+```bash
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
+
+## Usage
+
+### Terminal Monitoring
+
+```bash
+python main.py
+```
+
+This starts the terminal monitoring workflow for packet capture, traffic statistics, observed devices, audio sonification, and security event reporting.
+
+Live capture requires a supported network interface and the necessary permissions.
+
+### Dashboard
+
+```bash
+streamlit run dashboard_app.py
+```
+
+Open the local URL provided by Streamlit to access the dashboard.
+
+### Offline Packet Analysis
+
+Use the application's available offline analysis workflow to inspect a supported PCAP or PCAPNG capture file and review the resulting traffic information and reports.
+
+## Testing
+
+Run the automated test suite:
+
+```bash
+pytest -v
+```
+
+Run individual test modules when validating a specific component:
+
+```bash
+pytest -v tests/test_security_detector.py
+pytest -v tests/test_parser.py
+pytest -v tests/test_offline_pcap_analyzer.py
+```
+
+The test suite covers supported behavior across packet capture, parsing, traffic analysis, device monitoring, security detection, dashboard logic, and offline analysis.
+
+## Typical Workflow
+
+1. Start the terminal monitor or dashboard.
+2. Capture authorized network traffic or load a saved capture.
+3. Inspect packet information and traffic statistics.
+4. Review protocol distribution and observed devices.
+5. Listen to audio feedback when sonification is enabled.
+6. Examine security events and investigate unusual patterns.
+7. Export supported analysis results when required.
+8. Stop the monitoring session and review the results.
+
+## Security and Responsible Use
+
+This project is intended for educational use, authorized network monitoring, defensive security research, and troubleshooting.
+
+- Monitor only networks and devices you own or have permission to inspect.
+- Treat packet captures as potentially sensitive data.
+- Avoid publishing captures or reports containing private information.
+- Investigate security alerts before drawing conclusions.
+- Follow applicable laws and organizational policies.
+
+## Future Improvements
+
+Potential areas for further development include:
+
+- More customizable dashboard layouts and visualizations.
+- Additional configurable security detection rules.
+- Improved traffic anomaly analysis.
+- Advanced packet filtering and search.
+- More report formats and export options.
+- Enhanced capture-health monitoring.
+- Expanded automated tests and platform compatibility.
+- Configurable network interfaces and audio mappings.
+- Additional documentation and sample datasets.
+
+## Learning Outcomes
+
+This project demonstrates practical work with:
+
+- Network packet capture and parsing.
+- Protocol and service analysis.
+- Python modular application design.
+- Threading and background task processing.
+- Audio generation and sonification.
+- Security event modeling and detection rules.
+- Interactive dashboard development.
+- Offline packet analysis and reporting.
+- Automated testing with Pytest.
+- Git and GitHub workflows.
+
+## Contributing
+
+Contributions and suggestions are welcome.
+
+1. Fork the repository.
+2. Create a branch for your changes.
+3. Implement the changes and add tests where appropriate.
+4. Run the test suite.
+5. Submit a pull request describing the changes.
+
+## License
+
+This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
+
+## Author
+
+**Harish Choudhary**
+
+GitHub: [Choudhary-Harish](https://github.com/Choudhary-Harish)
+
+## Summary
+
+Network Sonification & Security Monitor is a modular Python application that combines network traffic monitoring, audio sonification, security event detection, device observation, dashboard visualization, and offline packet analysis. It brings together networking, programming, defensive security concepts, data analysis, and automated testing in a single portfolio project.

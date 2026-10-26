@@ -135,7 +135,7 @@ def test_controller_start_does_not_create_duplicate_capture_threads(
     capture_started = []
     capture_release = threading.Event()
 
-    def fake_start_capture(packet_handler, stop_event=None):
+    def fake_start_capture(packet_handler, stop_event=None, capture_path=None):
         capture_started.append(packet_handler)
 
         # Simulate a capture worker that responds to stop requests.
